@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="color-scheme" content="light" />
+  <title>家味点餐 · 家庭日常点餐小助手</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: #EFEAE2;
+      color: #2C2520;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+      width: 100%;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .card-shadow { box-shadow: 0 2px 8px rgba(44, 37, 32, 0.05); }
+    .modal-backdrop { background-color: rgba(44, 37, 32, 0.45); backdrop-filter: blur(2px); }
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- Mobile App Shell -->
+  <div class="max-w-md mx-auto w-full min-h-screen bg-[#FAF7F2] relative shadow-xl flex flex-col overflow-x-hidden">
+
+    <!-- Compact Mobile Header -->
+    <header class="sticky top-0 z-30 bg-[#FAF7F2]/95 backdrop-blur border-b border-[#EAE3D9] px-3 py-2.5 w-full">
+      <div class="flex items-center justify-between gap-2 min-w-0">
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span class="w-7 h-7 rounded-lg bg-[#D95D39] text-white flex items-center justify-center text-base shadow-sm shrink-0">🍲</span>
+          <h1 class="text-sm font-bold text-[#2C2520] whitespace-nowrap">家味点餐</h1>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="openSyncBtn" type="button" class="text-[11px] font-medium bg-white border border-[#E2D9CE] rounded-full px-2 py-1 text-[#5A5048] flex items-center gap-1 whitespace-nowrap shrink-0 active:bg-[#FAF7F2]">
+            <span id="syncDot" class="w-2 h-2 rounded-full bg-[#B8ADA1] shrink-0"></span>
+            <span id="syncLabel">本地</span>
+          </button>
+          <select id="mealSlotSelect" class="text-[11px] font-medium bg-white border border-[#E2D9CE] rounded-full px-2 py-1 text-[#2C2520] focus:outline-none whitespace-nowrap shrink-0">
+            <option value="午餐">☀️ 午餐</option>
+            <option value="晚餐" selected>🌙 晚餐</option>
+            <option value="周末加餐">🎉 加餐</option>
+          </select>
+          <button id="randomPickBtn" type="button" class="text-[11px] font-medium bg-[#4A7C59] active:scale-95 text-white px-2.5 py-1 rounded-full transition flex items-center gap-1 shadow-sm whitespace-nowrap shrink-0">
+            <span>🎲</span>
+            <span>随机</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 w-full min-w-0 pb-32">
+
+      <!-- TAB 1: MENU (Classic Mobile Ordering Split View) -->
+      <section id="tab-menu" class="flex flex-col w-full min-w-0">
+        <!-- Search & Member Pills -->
+        <div class="px-3.5 pt-3 pb-2.5 space-y-2.5 bg-[#FAF7F2] border-b border-[#EAE3D9]">
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[#9C9086] text-sm">🔍</span>
+            <input id="searchInput" type="text" placeholder="搜索菜名或食材（如：土豆、牛肉）" class="w-full pl-9 pr-3 py-2 bg-white border border-[#E2D9CE] rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#D95D39]/30" />
+          </div>
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <span class="text-xs text-[#7A6F66] shrink-0">点餐人:</span>
+            <div id="memberBar" class="flex items-center gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Left Category Sidebar + Right Dish List -->
+        <div class="flex items-start w-full min-w-0 min-h-[calc(100vh-210px)]">
+          <aside id="categoryBar" class="w-[72px] shrink-0 bg-[#F3EFE8] sticky top-[49px] min-h-[calc(100vh-210px)] py-2 flex flex-col gap-1 border-r border-[#EAE3D9]"></aside>
+          <div id="dishGrid" class="flex-1 min-w-0 p-2.5 space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: TODAY'S ORDER & SHOPPING LIST -->
+      <section id="tab-order" class="hidden p-3.5 space-y-4">
+        <div class="bg-white rounded-2xl border border-[#EAE3D9] p-3.5 card-shadow">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-[#F2ECE4]">
+            <div>
+              <h2 id="orderSectionTitle" class="text-base font-bold text-[#2C2520]">今日晚餐菜单</h2>
+              <p id="orderSummaryText" class="text-xs text-[#7A6F66] mt-0.5">共 0 道菜</p>
+            </div>
+            <button id="clearOrderBtn" type="button" class="text-xs px-3 py-1.5 rounded-full border border-[#E2D9CE] text-[#7A6F66] active:bg-[#FAF7F2]">
+              清空
+            </button>
+          </div>
+
+          <div id="orderItemsList" class="divide-y divide-[#F5F0E8] mt-1"></div>
+
+          <div class="grid grid-cols-2 gap-2.5 pt-3 mt-2 border-t border-[#F2ECE4]">
+            <button id="copyWechatBtn" type="button" class="py-2.5 rounded-xl bg-[#4A7C59] active:scale-[0.98] text-white text-xs font-semibold transition">
+              📋 复制发微信群
+            </button>
+            <button id="saveHistoryBtn" type="button" class="py-2.5 rounded-xl bg-[#D95D39] active:scale-[0.98] text-white text-xs font-semibold transition">
+              ✅ 确认下单保存
+            </button>
+          </div>
+        </div>
+
+        <!-- Auto Shopping List -->
+        <div class="bg-white rounded-2xl border border-[#EAE3D9] p-3.5 card-shadow">
+          <div class="flex items-center justify-between pb-2.5 border-b border-[#F2ECE4]">
+            <div>
+              <h3 class="text-sm font-bold text-[#2C2520]">🛒 自动买菜清单</h3>
+              <p class="text-[11px] text-[#7A6F66]">去买菜时可直接点击勾选</p>
+            </div>
+            <button id="copyShoppingBtn" type="button" class="text-xs px-2.5 py-1 rounded-full border border-[#E2D9CE] text-[#4A7C59] font-medium active:bg-[#FAF7F2]">
+              复制清单
+            </button>
+          </div>
+          <div id="shoppingListContainer" class="pt-3 flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Recent History -->
+        <div class="bg-white rounded-2xl border border-[#EAE3D9] p-3.5 card-shadow">
+          <h3 class="text-sm font-bold text-[#2C2520] pb-2 border-b border-[#F2ECE4]">📅 最近点餐记录</h3>
+          <div id="historyList" class="divide-y divide-[#F5F0E8] mt-1"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: RECIPE MANAGEMENT -->
+      <section id="tab-manage" class="hidden p-3.5 space-y-3.5">
+        <div class="bg-white rounded-2xl border border-[#EAE3D9] p-3.5 card-shadow flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-[#2C2520]">家庭菜谱库</h2>
+            <p class="text-[11px] text-[#7A6F66]">数据保存在当前手机浏览器</p>
+          </div>
+          <div class="flex gap-1.5">
+            <button id="resetDefaultBtn" type="button" class="text-xs px-2.5 py-2 rounded-xl border border-[#E2D9CE] text-[#7A6F66]">
+              重置
+            </button>
+            <button id="openAddModalBtn" type="button" class="text-xs font-semibold px-3 py-2 rounded-xl bg-[#D95D39] text-white shadow-sm active:scale-95">
+              + 加新菜
+            </button>
+          </div>
+        </div>
+
+        <div id="manageDishList" class="space-y-2.5"></div>
+      </section>
+
+    </main>
+
+    <!-- Floating Cart Bar (Above Bottom Nav on Menu Tab) -->
+    <div id="stickyOrderBar" class="fixed bottom-[68px] left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-[424px] z-30 hidden pb-safe">
+      <div class="bg-[#2C2520] text-white rounded-full px-3.5 py-2 shadow-xl flex items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-8 h-8 rounded-full bg-[#D95D39] flex items-center justify-center text-base shrink-0 relative">
+            🍽️
+            <span id="stickyCount" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#4A7C59] text-white text-[10px] font-bold flex items-center justify-center">0</span>
+          </span>
+          <div class="min-w-0">
+            <p id="stickyPreview" class="text-xs font-medium truncate text-white"></p>
+            <p class="text-[10px] text-[#D5CCC3]">点击右侧查看今日菜单与买菜清单</p>
+          </div>
+        </div>
+        <button id="goToOrderBtn" type="button" class="shrink-0 bg-[#D95D39] active:scale-95 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full transition">
+          选好了
+        </button>
+      </div>
+    </div>
+
+    <!-- Fixed Mobile Bottom Tab Bar -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-40 bg-white/95 backdrop-blur border-t border-[#EAE3D9] pb-safe">
+      <div class="grid grid-cols-3 h-14">
+        <button type="button" data-tab="menu" class="nav-tab flex flex-col items-center justify-center gap-0.5 text-[#D95D39] font-semibold transition">
+          <span class="text-lg leading-none">🥢</span>
+          <span class="text-[11px]">点菜</span>
+        </button>
+        <button type="button" data-tab="order" class="nav-tab flex flex-col items-center justify-center gap-0.5 text-[#7A6F66] transition relative">
+          <span class="text-lg leading-none relative">
+            🧾
+            <span id="tabOrderBadge" class="hidden absolute -top-1 -right-2.5 min-w-[16px] h-4 px-1 text-[10px] rounded-full bg-[#D95D39] text-white font-bold flex items-center justify-center">0</span>
+          </span>
+          <span class="text-[11px]">今日已点</span>
+        </button>
+        <button type="button" data-tab="manage" class="nav-tab flex flex-col items-center justify-center gap-0.5 text-[#7A6F66] transition">
+          <span class="text-lg leading-none">📖</span>
+          <span class="text-[11px]">家庭菜谱</span>
+        </button>
+      </div>
+    </nav>
+
+  </div>
+
+  <!-- Add / Edit Dish Bottom Sheet Modal -->
+  <div id="dishModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center modal-backdrop">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 shadow-2xl border-t sm:border border-[#EAE3D9] max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-[#F2ECE4]">
+        <h3 id="modalTitle" class="text-base font-bold text-[#2C2520]">添加新菜品</h3>
+        <button id="closeModalBtn" type="button" class="w-8 h-8 rounded-full bg-[#FAF7F2] text-[#7A6F66] flex items-center justify-center">✕</button>
+      </div>
+      <form id="dishForm" class="space-y-3.5 mt-4">
+        <input type="hidden" id="editDishId" />
+        <div>
+          <label class="block text-xs font-medium text-[#5A5048] mb-1">菜名 *</label>
+          <input id="dishNameInput" type="text" required placeholder="例如：番茄炒蛋" class="w-full px-3 py-2.5 border border-[#E2D9CE] rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#D95D39]/30" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#5A5048] mb-1">分类</label>
+          <select id="dishCategoryInput" class="w-full px-3 py-2.5 border border-[#E2D9CE] rounded-xl text-base sm:text-sm bg-white focus:outline-none">
+            <option value="热菜">热菜</option>
+            <option value="凉菜">凉菜</option>
+            <option value="汤羹">汤羹</option>
+            <option value="主食">主食</option>
+            <option value="甜品饮品">甜品饮品</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#5A5048] mb-1">选择图标</label>
+          <div id="emojiPicker" class="flex flex-wrap gap-1.5"></div>
+          <input type="hidden" id="dishEmojiInput" value="🍳" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#5A5048] mb-1">口味标签（空格分隔）</label>
+          <input id="dishTagsInput" type="text" placeholder="例如：下饭 酸甜 不辣" class="w-full px-3 py-2.5 border border-[#E2D9CE] rounded-xl text-base sm:text-sm focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#5A5048] mb-1">主要食材（逗号分隔，生成买菜清单）</label>
+          <input id="dishIngredientsInput" type="text" placeholder="例如：鸡蛋, 番茄, 小葱" class="w-full px-3 py-2.5 border border-[#E2D9CE] rounded-xl text-base sm:text-sm focus:outline-none" />
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button id="cancelModalBtn" type="button" class="flex-1 py-2.5 rounded-xl border border-[#E2D9CE] text-sm text-[#7A6F66]">取消</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#D95D39] text-white text-sm font-semibold">保存菜品</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Random Picker Bottom Sheet Modal -->
+  <div id="randomModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center modal-backdrop">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 shadow-2xl border-t sm:border border-[#EAE3D9]">
+      <div class="flex items-center justify-between pb-2.5 border-b border-[#F2ECE4]">
+        <h3 class="text-base font-bold text-[#2C2520]">🎲 今日随机推荐搭配</h3>
+        <button id="closeRandomBtn" type="button" class="w-8 h-8 rounded-full bg-[#FAF7F2] text-[#7A6F66] flex items-center justify-center">✕</button>
+      </div>
+      <div id="randomResultList" class="space-y-2.5 my-4"></div>
+      <div class="flex gap-2.5">
+        <button id="rerollRandomBtn" type="button" class="flex-1 py-2.5 rounded-xl border border-[#E2D9CE] text-sm font-medium text-[#5A5048]">换一组</button>
+        <button id="applyRandomBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-[#4A7C59] text-white text-sm font-semibold">全部加入菜单</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Member Management Bottom Sheet Modal -->
+  <div id="memberModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center modal-backdrop">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 shadow-2xl border-t sm:border border-[#EAE3D9] max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-[#F2ECE4]">
+        <h3 class="text-base font-bold text-[#2C2520]">👨‍👩‍👧 编辑点餐人</h3>
+        <button id="closeMemberModalBtn" type="button" class="w-8 h-8 rounded-full bg-[#FAF7F2] text-[#7A6F66] flex items-center justify-center">✕</button>
+      </div>
+      <div id="memberEditList" class="divide-y divide-[#F5F0E8] my-3"></div>
+      <form id="addMemberForm" class="pt-3 border-t border-[#F2ECE4] space-y-2.5">
+        <p class="text-xs font-medium text-[#5A5048]">添加新成员</p>
+        <div id="memberEmojiPicker" class="flex flex-wrap gap-1.5"></div>
+        <input type="hidden" id="newMemberEmojiInput" value="🧑" />
+        <div class="flex gap-2">
+          <input id="newMemberNameInput" type="text" required maxlength="10" placeholder="输入称呼（如：爷爷、姐姐）" class="flex-1 px-3 py-2 border border-[#E2D9CE] rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#D95D39]/30" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-[#D95D39] text-white text-sm font-semibold shrink-0">添加</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Cloud Sync & Notification Modal -->
+  <div id="syncModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center modal-backdrop">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 shadow-2xl border-t sm:border border-[#EAE3D9] max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-[#F2ECE4]">
+        <h3 class="text-base font-bold text-[#2C2520]">☁️ 云端同步与通知设置</h3>
+        <button id="closeSyncModalBtn" type="button" class="w-8 h-8 rounded-full bg-[#FAF7F2] text-[#7A6F66] flex items-center justify-center">✕</button>
+      </div>
+      <form id="syncForm" class="space-y-3.5 mt-4">
+        <div class="p-3 rounded-xl bg-[#FAF7F2] border border-[#EAE3D9] text-xs text-[#5A5048] space-y-1.5">
+          <p class="font-semibold text-[#2C2520]">多手机免费实时同步（Supabase）</p>
+          <p>在 Supabase 免费创建项目后，先在 SQL Editor 运行建表语句，再把 URL 和 Anon Key 填入下方（家人填相同的家庭口令即可同步）。</p>
+          <div class="flex flex-wrap gap-2 mt-1">
+            <button id="copySqlBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-[#E2D9CE] text-[#D95D39] font-medium">📋 复制建表 SQL</button>
+            <button id="shareConfigLinkBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-[#E2D9CE] text-[#4A7C59] font-medium">🔗 复制家人免填链接</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-[#5A5048] mb-1">Supabase Project URL</label>
+          <input id="sbUrlInput" type="url" placeholder="https://xxxxx.supabase.co" class="w-full px-3 py-2 border border-[#E2D9CE] rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#D95D39]/30" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#5A5048] mb-1">Supabase Publishable / Anon Key</label>
+          <input id="sbKeyInput" type="text" placeholder="sb_publishable_... 或 eyJ..." class="w-full px-3 py-2 border border-[#E2D9CE] rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#D95D39]/30" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#5A5048] mb-1">家庭口令（Room ID）</label>
+          <input id="sbRoomInput" type="text" value="my-family" placeholder="例如：zhangjia-01" class="w-full px-3 py-2 border border-[#E2D9CE] rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#D95D39]/30" />
+        </div>
+
+        <div class="pt-2 border-t border-[#F2ECE4] space-y-2.5">
+          <p class="text-xs font-semibold text-[#2C2520]">🔔 下单通知设置</p>
+          <label class="flex items-center justify-between text-xs text-[#5A5048] cursor-pointer">
+            <span>家人更新菜单时播放提示音</span>
+            <input id="soundNotifyToggle" type="checkbox" class="accent-[#D95D39] w-4 h-4" checked />
+          </label>
+          <div>
+            <label class="block text-xs font-medium text-[#5A5048] mb-1">微信/手机推送 Webhook（可选）</label>
+            <input id="webhookUrlInput" type="url" placeholder="支持 Server酱 / 企业微信 / 飞书 / Bark 地址" class="w-full px-3 py-2 border border-[#E2D9CE] rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#D95D39]/30" />
+            <p class="text-[11px] text-[#8E8278] mt-1">填写后，点击「确认下单保存」会自动向该地址推送菜单。</p>
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button id="disableSyncBtn" type="button" class="px-3 py-2.5 rounded-xl border border-[#E2D9CE] text-xs text-[#7A6F66]">切回纯本地</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#4A7C59] text-white text-sm font-semibold">保存并立即同步</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Action Modal -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl border border-[#EAE3D9]">
+      <h3 id="confirmTitle" class="text-base font-bold text-[#2C2520]">确认操作</h3>
+      <p id="confirmMessage" class="text-sm text-[#7A6F66] mt-1.5"></p>
+      <div class="flex justify-end gap-2 mt-4">
+        <button id="confirmCancelBtn" type="button" class="px-4 py-2 rounded-xl border border-[#E2D9CE] text-sm text-[#7A6F66]">取消</button>
+        <button id="confirmOkBtn" type="button" class="px-4 py-2 rounded-xl bg-[#D95D39] text-white text-sm font-medium">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-[#2C2520] text-white text-xs px-4 py-2 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 whitespace-nowrap"></div>
+
+  <script>
+    const DEFAULT_DISHES = [
+      { id: 'd1', name: '西红柿炒鸡蛋', category: '热菜', emoji: '🍅', time: 10, tags: ['家常', '酸甜', '快手'], ingredients: ['西红柿', '鸡蛋', '小葱'] },
+      { id: 'd2', name: '家常红烧肉', category: '热菜', emoji: '🥩', time: 50, tags: ['硬菜', '下饭', '不辣'], ingredients: ['五花肉', '生姜', '冰糖', '八角'] },
+      { id: 'd3', name: '可乐鸡翅', category: '热菜', emoji: '🍗', time: 25, tags: ['孩子最爱', '甜口'], ingredients: ['鸡翅中', '可乐', '生姜'] },
+      { id: 'd4', name: '麻婆豆腐', category: '热菜', emoji: '🌶️', time: 15, tags: ['微辣', '下饭'], ingredients: ['嫩豆腐', '猪肉末', '豆瓣酱', '小葱'] },
+      { id: 'd5', name: '清蒸鲈鱼', category: '热菜', emoji: '🐟', time: 20, tags: ['清淡', '高蛋白'], ingredients: ['鲈鱼', '生姜', '大葱', '蒸鱼豉油'] },
+      { id: 'd6', name: '蒜蓉西兰花', category: '热菜', emoji: '🥦', time: 10, tags: ['素菜', '清爽'], ingredients: ['西兰花', '大蒜'] },
+      { id: 'd7', name: '酸辣土豆丝', category: '热菜', emoji: '🥔', time: 12, tags: ['酸辣', '快手'], ingredients: ['土豆', '干辣椒', '白醋'] },
+      { id: 'd8', name: '凉拌拍黄瓜', category: '凉菜', emoji: '🥒', time: 8, tags: ['解腻', '爽口'], ingredients: ['黄瓜', '大蒜', '香菜', '花生米'] },
+      { id: 'd9', name: '凉拌木耳', category: '凉菜', emoji: '🍄', time: 10, tags: ['清爽', '低脂'], ingredients: ['黑木耳', '洋葱', '小米辣', '香菜'] },
+      { id: 'd10', name: '番茄牛腩汤', category: '汤羹', emoji: '🍲', time: 60, tags: ['暖胃', '营养'], ingredients: ['牛腩', '西红柿', '土豆', '生姜'] },
+      { id: 'd11', name: '紫菜蛋花汤', category: '汤羹', emoji: '🥣', time: 8, tags: ['快手', '清淡'], ingredients: ['紫菜', '鸡蛋', '虾皮', '小葱'] },
+      { id: 'd12', name: '扬州炒饭', category: '主食', emoji: '🍚', time: 15, tags: ['一锅出', '管饱'], ingredients: ['米饭', '鸡蛋', '火腿肠', '玉米粒', '青豆'] },
+      { id: 'd13', name: '葱油拌面', category: '主食', emoji: '🍜', time: 15, tags: ['咸香', '面食'], ingredients: ['挂面', '小葱', '生抽'] },
+      { id: 'd14', name: '冰糖雪梨银耳羹', category: '甜品饮品', emoji: '🍐', time: 40, tags: ['润燥', '甜品'], ingredients: ['雪梨', '银耳', '枸杞', '冰糖'] }
+    ];
+
+    const CATEGORIES = ['全部', '热菜', '凉菜', '汤羹', '主食', '甜品饮品'];
+    const DEFAULT_MEMBERS = [
+      { id: 'm1', name: '全家', emoji: '👨‍👩‍👧' },
+      { id: 'm2', name: '爸爸', emoji: '👨' },
+      { id: 'm3', name: '妈妈', emoji: '👩' },
+      { id: 'm4', name: '宝宝', emoji: '🧒' }
+    ];
+    const MEMBER_EMOJIS = ['🧑', '👨', '👩', '🧒', '👦', '👧', '👴', '👵', '👨‍👩‍👧', '😋', '🐶', '🐱'];
+    const EMOJI_CHOICES = ['🍳', '🍅', '🥩', '🍗', '🐟', '🥦', '🥔', '🥒', '🍄', '🍲', '🥣', '🍚', '🍜', '🥟', '🍤', '🥬', '🌶️', '🍐', '🍉', '🍰'];
+    const QUICK_NOTES = ['少盐', '免辣', '不要香菜', '少油', '多放汤'];
+
+    const SUPABASE_SQL = `create table if not exists family_state (
+  room_id text primary key,
+  payload jsonb not null,
+  updated_at timestamptz default now()
+);
+alter table family_state enable row level security;
+create policy "Allow public family access" on family_state for all using (true) with check (true);`;
+
+    let syncConfig = {
+      url: '',
+      key: '',
+      roomId: 'my-family',
+      sound: true,
+      webhookUrl: ''
+    };
+    let lastRemoteUpdatedAt = '';
+    let syncTimer = null;
+
+    let state = {
+      activeTab: 'menu',
+      selectedCategory: '全部',
+      searchQuery: '',
+      mealSlot: '晚餐',
+      currentMember: '全家',
+      members: [],
+      dishes: [],
+      order: [],
+      checkedIngredients: {},
+      history: [],
+      randomCombo: []
+    };
+
+    let confirmCallback = null;
+
+    function loadState() {
+      try {
+        const savedMembers = localStorage.getItem('family_menu_members_v1');
+        const savedDishes = localStorage.getItem('family_menu_dishes_v1');
+        const savedOrder = localStorage.getItem('family_menu_order_v1');
+        const savedHistory = localStorage.getItem('family_menu_history_v1');
+        const savedChecked = localStorage.getItem('family_menu_checked_v1');
+        state.members = savedMembers ? JSON.parse(savedMembers) : JSON.parse(JSON.stringify(DEFAULT_MEMBERS));
+        if (!state.members.length) state.members = JSON.parse(JSON.stringify(DEFAULT_MEMBERS));
+        state.currentMember = state.members[0].name;
+        state.dishes = savedDishes ? JSON.parse(savedDishes) : JSON.parse(JSON.stringify(DEFAULT_DISHES));
+        state.order = savedOrder ? JSON.parse(savedOrder) : [];
+        state.history = savedHistory ? JSON.parse(savedHistory) : [];
+        state.checkedIngredients = savedChecked ? JSON.parse(savedChecked) : {};
+        const savedSync = localStorage.getItem('family_menu_sync_v1');
+        if (savedSync) syncConfig = { ...syncConfig, ...JSON.parse(savedSync) };
+        if (window.location.hash && window.location.hash.startsWith('#cfg=')) {
+          const encoded = window.location.hash.slice(5);
+          const decoded = JSON.parse(decodeURIComponent(escape(atob(encoded))));
+          if (decoded && decoded.url && decoded.key) {
+            syncConfig = { ...syncConfig, ...decoded };
+            localStorage.setItem('family_menu_sync_v1', JSON.stringify(syncConfig));
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+        }
+      } catch (e) {
+        state.members = JSON.parse(JSON.stringify(DEFAULT_MEMBERS));
+        state.dishes = JSON.parse(JSON.stringify(DEFAULT_DISHES));
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem('family_menu_members_v1', JSON.stringify(state.members));
+        localStorage.setItem('family_menu_dishes_v1', JSON.stringify(state.dishes));
+        localStorage.setItem('family_menu_order_v1', JSON.stringify(state.order));
+        localStorage.setItem('family_menu_history_v1', JSON.stringify(state.history));
+        localStorage.setItem('family_menu_checked_v1', JSON.stringify(state.checkedIngredients));
+      } catch (e) {}
+      if (isCloudEnabled()) pushToCloud();
+    }
+
+    function saveSyncConfig() {
+      try {
+        localStorage.setItem('family_menu_sync_v1', JSON.stringify(syncConfig));
+      } catch (e) {}
+    }
+
+    function isCloudEnabled() {
+      return Boolean(syncConfig.url && syncConfig.key && syncConfig.roomId);
+    }
+
+    function updateSyncBadge(statusText, colorClass) {
+      const dot = document.getElementById('syncDot');
+      const label = document.getElementById('syncLabel');
+      if (dot) dot.className = `w-2 h-2 rounded-full ${colorClass}`;
+      if (label) label.textContent = statusText;
+    }
+
+    function playChime() {
+      if (!syncConfig.sound) return;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const now = ctx.currentTime;
+        [523.25, 659.25].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.12);
+          gain.gain.setValueAtTime(0.08, now + i * 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.25);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.12);
+          osc.stop(now + i * 0.12 + 0.26);
+        });
+      } catch (e) {}
+    }
+
+    async function pushToCloud() {
+      if (!isCloudEnabled()) return;
+      try {
+        const nowIso = new Date().toISOString();
+        lastRemoteUpdatedAt = nowIso;
+        const baseUrl = syncConfig.url.replace(/\/rest\/v1\/?$/i, '').replace(/\/$/, '');
+        const headers = {
+          'apikey': syncConfig.key,
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-duplicates'
+        };
+        if (!syncConfig.key.startsWith('sb_publishable_')) {
+          headers['Authorization'] = `Bearer ${syncConfig.key}`;
+        }
+        const res = await fetch(`${baseUrl}/rest/v1/family_state`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            room_id: syncConfig.roomId,
+            updated_at: nowIso,
+            payload: {
+              members: state.members,
+              dishes: state.dishes,
+              order: state.order,
+              checkedIngredients: state.checkedIngredients,
+              history: state.history,
+              mealSlot: state.mealSlot
+            }
+          })
+        });
+        if (res.ok) {
+          updateSyncBadge('云同步', 'bg-[#4A7C59]');
+        } else {
+          updateSyncBadge('同步异常', 'bg-amber-500');
+        }
+      } catch (e) {
+        updateSyncBadge('离线', 'bg-amber-500');
+      }
+    }
+
+    async function pullFromCloud(notifyOnChange = true) {
+      if (!isCloudEnabled()) return;
+      try {
+        const baseUrl = syncConfig.url.replace(/\/rest\/v1\/?$/i, '').replace(/\/$/, '');
+        const headers = { 'apikey': syncConfig.key };
+        if (!syncConfig.key.startsWith('sb_publishable_')) {
+          headers['Authorization'] = `Bearer ${syncConfig.key}`;
+        }
+        const res = await fetch(`${baseUrl}/rest/v1/family_state?room_id=eq.${encodeURIComponent(syncConfig.roomId)}&select=payload,updated_at`, { headers });
+        if (!res.ok) {
+          updateSyncBadge('连接失败', 'bg-red-500');
+          return false;
+        }
+        const rows = await res.json();
+        updateSyncBadge('云同步', 'bg-[#4A7C59]');
+        if (rows && rows.length > 0) {
+          const row = rows[0];
+          if (row.updated_at && row.updated_at !== lastRemoteUpdatedAt) {
+            const hadData = Boolean(lastRemoteUpdatedAt);
+            lastRemoteUpdatedAt = row.updated_at;
+            const p = row.payload || {};
+            if (Array.isArray(p.members) && p.members.length) state.members = p.members;
+            if (Array.isArray(p.dishes) && p.dishes.length) state.dishes = p.dishes;
+            if (Array.isArray(p.order)) state.order = p.order;
+            if (p.checkedIngredients) state.checkedIngredients = p.checkedIngredients;
+            if (Array.isArray(p.history)) state.history = p.history;
+            if (p.mealSlot) {
+              state.mealSlot = p.mealSlot;
+              document.getElementById('mealSlotSelect').value = p.mealSlot;
+            }
+            try {
+              localStorage.setItem('family_menu_members_v1', JSON.stringify(state.members));
+              localStorage.setItem('family_menu_dishes_v1', JSON.stringify(state.dishes));
+              localStorage.setItem('family_menu_order_v1', JSON.stringify(state.order));
+              localStorage.setItem('family_menu_history_v1', JSON.stringify(state.history));
+              localStorage.setItem('family_menu_checked_v1', JSON.stringify(state.checkedIngredients));
+            } catch (e) {}
+            renderAll();
+            if (hadData && notifyOnChange) {
+              playChime();
+              showToast('🔔 家人刚刚更新了菜单！');
+            }
+          }
+        } else {
+          await pushToCloud();
+        }
+        return true;
+      } catch (e) {
+        updateSyncBadge('离线', 'bg-amber-500');
+        return false;
+      }
+    }
+
+    function startSyncLoop() {
+      if (syncTimer) clearInterval(syncTimer);
+      if (!isCloudEnabled()) {
+        updateSyncBadge('本地', 'bg-[#B8ADA1]');
+        return;
+      }
+      updateSyncBadge('同步中', 'bg-amber-400');
+      pullFromCloud(false);
+      syncTimer = setInterval(() => pullFromCloud(true), 6000);
+    }
+
+    async function sendWebhookNotification(title, bodyText) {
+      if (!syncConfig.webhookUrl) return;
+      try {
+        const url = syncConfig.webhookUrl.trim();
+        let payload = { text: `${title}\n${bodyText}`, title, desp: bodyText };
+        if (url.includes('qyapi.weixin.qq.com') || url.includes('dingtalk.com')) {
+          payload = { msgtype: 'text', text: { content: `${title}\n${bodyText}` } };
+        } else if (url.includes('feishu.cn') || url.includes('larksuite.com')) {
+          payload = { msg_type: 'text', content: { text: `${title}\n${bodyText}` } };
+        }
+        await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function openConfirm(title, message, onOk) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onOk;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirm() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('已复制，去微信粘贴吧！')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('已复制到剪贴板！');
+      } catch (e) {
+        showToast('复制失败，请手动选中复制');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function getOrderItem(dishId) {
+      return state.order.find(item => item.dishId === dishId);
+    }
+
+    function updateOrderQty(dishId, delta) {
+      const idx = state.order.findIndex(item => item.dishId === dishId);
+      if (idx === -1 && delta > 0) {
+        state.order.push({ dishId, qty: delta, note: '', member: state.currentMember });
+      } else if (idx !== -1) {
+        state.order[idx].qty += delta;
+        if (state.order[idx].qty <= 0) {
+          state.order.splice(idx, 1);
+        }
+      }
+      saveState();
+      renderAll();
+    }
+
+    function updateOrderNote(dishId, note) {
+      const item = getOrderItem(dishId);
+      if (item) {
+        item.note = note;
+        saveState();
+      }
+    }
+
+    function appendQuickNote(dishId, tag) {
+      const item = getOrderItem(dishId);
+      if (!item) return;
+      const parts = item.note ? item.note.split(/[、,，\s]+/).filter(Boolean) : [];
+      if (parts.includes(tag)) {
+        item.note = parts.filter(p => p !== tag).join('、');
+      } else {
+        parts.push(tag);
+        item.note = parts.join('、');
+      }
+      saveState();
+      renderOrderTab();
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        btn.classList.toggle('text-[#D95D39]', isActive);
+        btn.classList.toggle('font-semibold', isActive);
+        btn.classList.toggle('text-[#7A6F66]', !isActive);
+      });
+      document.getElementById('tab-menu').classList.toggle('hidden', tab !== 'menu');
+      document.getElementById('tab-order').classList.toggle('hidden', tab !== 'order');
+      document.getElementById('tab-manage').classList.toggle('hidden', tab !== 'manage');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      renderStickyBar();
+    }
+
+    function renderMembers() {
+      if (!state.members.some(m => m.name === state.currentMember) && state.members.length > 0) {
+        state.currentMember = state.members[0].name;
+      }
+      const bar = document.getElementById('memberBar');
+      const pills = state.members.map(m => {
+        const active = state.currentMember === m.name;
+        return `<button type="button" data-member="${m.name}" class="member-btn px-2.5 py-1 rounded-full text-xs whitespace-nowrap transition ${
+          active ? 'bg-[#D95D39] text-white font-semibold' : 'bg-white border border-[#E2D9CE] text-[#5A5048]'
+        }">${m.emoji} ${m.name}</button>`;
+      }).join('');
+      bar.innerHTML = pills + `<button type="button" id="editMembersBtn" class="px-2.5 py-1 rounded-full text-xs whitespace-nowrap border border-dashed border-[#C9BEB2] text-[#7A6F66] bg-white/70 active:bg-[#FAF7F2]">✏️ 编辑</button>`;
+    }
+
+    function renderMemberEmojiPicker(selected) {
+      const picker = document.getElementById('memberEmojiPicker');
+      picker.innerHTML = MEMBER_EMOJIS.map(e => `
+        <button type="button" data-m-emoji="${e}" class="m-emoji-opt w-8 h-8 rounded-lg text-base flex items-center justify-center border transition ${
+          e === selected ? 'border-[#D95D39] bg-[#D95D39]/10' : 'border-[#E2D9CE]'
+        }">${e}</button>
+      `).join('');
+    }
+
+    function renderMemberModalList() {
+      const list = document.getElementById('memberEditList');
+      list.innerHTML = state.members.map(m => `
+        <div class="py-2.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-1 min-w-0">
+            <span class="text-xl shrink-0">${m.emoji}</span>
+            <input type="text" data-m-rename="${m.id}" value="${m.name.replace(/"/g, '&quot;')}" maxlength="10" class="member-rename-input flex-1 min-w-0 px-2.5 py-1.5 border border-[#E2D9CE] rounded-xl text-base sm:text-sm focus:outline-none focus:ring-1 focus:ring-[#D95D39]" />
+          </div>
+          <button type="button" data-m-del="${m.id}" class="member-del-btn text-xs px-2.5 py-1.5 rounded-lg border border-red-200 text-red-600 shrink-0 ${state.members.length <= 1 ? 'opacity-40' : ''}">删除</button>
+        </div>
+      `).join('');
+    }
+
+    function openMemberModal() {
+      renderMemberModalList();
+      document.getElementById('newMemberEmojiInput').value = '🧑';
+      renderMemberEmojiPicker('🧑');
+      document.getElementById('newMemberNameInput').value = '';
+      const modal = document.getElementById('memberModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeMemberModal() {
+      const modal = document.getElementById('memberModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderCategories() {
+      const bar = document.getElementById('categoryBar');
+      bar.innerHTML = CATEGORIES.map(cat => {
+        const active = state.selectedCategory === cat;
+        const count = cat === '全部' ? state.dishes.length : state.dishes.filter(d => d.category === cat).length;
+        return `<button type="button" data-cat="${cat}" class="cat-btn relative w-full px-2 py-3 text-center text-xs transition ${
+          active ? 'bg-[#FAF7F2] text-[#D95D39] font-bold' : 'text-[#6E635B] font-medium'
+        }">
+          ${active ? '<span class="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r bg-[#D95D39]"></span>' : ''}
+          <span class="block leading-tight">${cat}</span>
+          <span class="block text-[10px] text-[#9C9086] mt-0.5">${count}</span>
+        </button>`;
+      }).join('');
+    }
+
+    function renderDishGrid() {
+      const grid = document.getElementById('dishGrid');
+      const q = state.searchQuery.trim().toLowerCase();
+      const filtered = state.dishes.filter(d => {
+        const matchCat = state.selectedCategory === '全部' || d.category === state.selectedCategory;
+        const matchQ = !q || d.name.toLowerCase().includes(q) || d.ingredients.some(i => i.toLowerCase().includes(q)) || d.tags.some(t => t.toLowerCase().includes(q));
+        return matchCat && matchQ;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="text-center py-12 bg-white rounded-2xl border border-[#EAE3D9] px-4">
+          <p class="text-2xl mb-1.5">🍽️</p>
+          <p class="text-xs text-[#7A6F66]">没有找到匹配的菜品，去「家庭菜谱」加一道吧</p>
+        </div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(d => {
+        const ordered = getOrderItem(d.id);
+        const qty = ordered ? ordered.qty : 0;
+        const tagsHtml = d.tags.slice(0, 2).map(t => `<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#FAF7F2] text-[#7A6F66]">${t}</span>`).join('');
+        return `
+          <div class="w-full min-w-0 overflow-hidden bg-white rounded-2xl border ${qty > 0 ? 'border-[#D95D39]' : 'border-[#EAE3D9]'} p-2.5 card-shadow flex items-center gap-2 transition">
+            <span class="w-10 h-10 rounded-xl bg-[#FAF7F2] flex items-center justify-center text-xl shrink-0">${d.emoji}</span>
+            <div class="flex-1 min-w-0">
+              <h3 class="font-bold text-[#2C2520] text-sm truncate">${d.name}</h3>
+              <div class="flex flex-wrap gap-1 mt-1">${tagsHtml}</div>
+              <p class="text-[11px] text-[#8E8278] mt-1 truncate">${d.ingredients.join('、') || '家常食材'}</p>
+            </div>
+            <div class="shrink-0">
+              ${qty === 0 ? `
+                <button type="button" data-add="${d.id}" class="add-dish-btn w-8 h-8 rounded-full bg-[#D95D39] active:scale-90 text-white text-lg font-bold flex items-center justify-center shadow-sm transition">+</button>
+              ` : `
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-dec="${d.id}" class="dec-dish-btn w-7 h-7 rounded-full border border-[#E2D9CE] text-[#5A5048] font-bold flex items-center justify-center active:bg-[#FAF7F2]">-</button>
+                  <span class="text-xs font-bold w-3.5 text-center">${qty}</span>
+                  <button type="button" data-inc="${d.id}" class="inc-dish-btn w-7 h-7 rounded-full bg-[#D95D39] text-white font-bold flex items-center justify-center active:scale-90">+</button>
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderStickyBar() {
+      const bar = document.getElementById('stickyOrderBar');
+      const totalCount = state.order.reduce((sum, i) => sum + i.qty, 0);
+      const badge = document.getElementById('tabOrderBadge');
+      badge.textContent = totalCount;
+      badge.classList.toggle('hidden', totalCount === 0);
+
+      if (totalCount === 0 || state.activeTab !== 'menu') {
+        bar.classList.add('hidden');
+        return;
+      }
+
+      let totalTime = 0;
+      const names = [];
+      state.order.forEach(item => {
+        const dish = state.dishes.find(d => d.id === item.dishId);
+        if (dish) {
+          totalTime += dish.time;
+          names.push(item.qty > 1 ? `${dish.name}×${item.qty}` : dish.name);
+        }
+      });
+
+      document.getElementById('stickyCount').textContent = totalCount;
+      document.getElementById('stickyPreview').textContent = names.join('、');
+      bar.classList.remove('hidden');
+    }
+
+    function getAggregatedIngredients() {
+      const map = new Map();
+      state.order.forEach(item => {
+        const dish = state.dishes.find(d => d.id === item.dishId);
+        if (!dish) return;
+        dish.ingredients.forEach(ing => {
+          const clean = ing.trim();
+          if (clean) map.set(clean, (map.get(clean) || 0) + item.qty);
+        });
+      });
+      return Array.from(map.entries());
+    }
+
+    function renderOrderTab() {
+      document.getElementById('orderSectionTitle').textContent = `今日${state.mealSlot}菜单`;
+      const totalCount = state.order.reduce((sum, i) => sum + i.qty, 0);
+      document.getElementById('orderSummaryText').textContent = `共 ${totalCount} 份菜品`;
+
+      const listEl = document.getElementById('orderItemsList');
+      if (state.order.length === 0) {
+        listEl.innerHTML = `<div class="py-8 text-center text-xs text-[#7A6F66]">还没有点菜哦，去「点菜」页面挑几道喜欢的菜吧～</div>`;
+      } else {
+        listEl.innerHTML = state.order.map(item => {
+          const dish = state.dishes.find(d => d.id === item.dishId);
+          if (!dish) return '';
+          const quickTags = QUICK_NOTES.map(tag => {
+            const active = item.note && item.note.includes(tag);
+            return `<button type="button" data-qnote="${dish.id}|${tag}" class="quick-note-btn text-[11px] px-2 py-0.5 rounded-full border transition ${
+              active ? 'bg-[#D95D39]/10 border-[#D95D39] text-[#D95D39] font-medium' : 'border-[#E2D9CE] text-[#7A6F66]'
+            }">${tag}</button>`;
+          }).join('');
+
+          return `
+            <div class="py-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="text-2xl shrink-0">${dish.emoji}</span>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-bold text-sm text-[#2C2520] truncate">${dish.name}</span>
+                      <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#FAF7F2] text-[#7A6F66] shrink-0">${item.member}</span>
+                    </div>
+                    <p class="text-[11px] text-[#8E8278]">${dish.category}</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" data-dec="${dish.id}" class="dec-dish-btn w-7 h-7 rounded-full border border-[#E2D9CE] text-[#5A5048] font-bold flex items-center justify-center">-</button>
+                  <span class="text-xs font-bold w-4 text-center">${item.qty}</span>
+                  <button type="button" data-inc="${dish.id}" class="inc-dish-btn w-7 h-7 rounded-full bg-[#D95D39] text-white font-bold flex items-center justify-center">+</button>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 pl-8">
+                ${quickTags}
+                <input type="text" data-note-id="${dish.id}" value="${(item.note || '').replace(/"/g, '&quot;')}" placeholder="备注口味" class="order-note-input flex-1 min-w-[110px] text-base sm:text-xs px-2.5 py-1 rounded-lg border border-[#E2D9CE] focus:outline-none focus:ring-1 focus:ring-[#D95D39]" />
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const shopContainer = document.getElementById('shoppingListContainer');
+      const ingredients = getAggregatedIngredients();
+      if (ingredients.length === 0) {
+        shopContainer.innerHTML = `<p class="text-xs text-[#8E8278]">点菜后将自动汇总所需食材</p>`;
+      } else {
+        shopContainer.innerHTML = ingredients.map(([ing, count]) => {
+          const checked = !!state.checkedIngredients[ing];
+          return `
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs cursor-pointer transition select-none ${
+              checked ? 'bg-[#F3EFE9] border-[#E2D9CE] text-[#9C9086] line-through' : 'bg-[#FAF7F2] border-[#E2D9CE] text-[#2C2520]'
+            }">
+              <input type="checkbox" data-ing="${ing}" class="ing-checkbox accent-[#4A7C59]" ${checked ? 'checked' : ''} />
+              <span>${ing}${count > 1 ? ` (${count})` : ''}</span>
+            </label>
+          `;
+        }).join('');
+      }
+
+      const histEl = document.getElementById('historyList');
+      if (state.history.length === 0) {
+        histEl.innerHTML = `<p class="py-4 text-xs text-[#8E8278] text-center">暂无记录，点好菜后点击「确认下单保存」</p>`;
+      } else {
+        histEl.innerHTML = state.history.slice(0, 8).map((h, idx) => `
+          <div class="py-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-[#2C2520]">${h.date} · ${h.mealSlot}</p>
+              <p class="text-[11px] text-[#7A6F66] truncate">${h.itemsText}</p>
+            </div>
+            <button type="button" data-reorder="${idx}" class="reorder-btn shrink-0 text-xs px-2.5 py-1 rounded-full border border-[#D95D39] text-[#D95D39]">
+              再来一单
+            </button>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderManageTab() {
+      const container = document.getElementById('manageDishList');
+      container.innerHTML = state.dishes.map(d => `
+        <div class="bg-white rounded-2xl border border-[#EAE3D9] p-3 card-shadow flex items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-10 h-10 rounded-xl bg-[#FAF7F2] flex items-center justify-center text-xl shrink-0">${d.emoji}</span>
+            <div class="min-w-0">
+              <h4 class="font-bold text-sm text-[#2C2520] truncate">${d.name}</h4>
+              <p class="text-[11px] text-[#7A6F66] truncate">${d.category} · ${d.ingredients.join('、') || '暂无食材'}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-edit="${d.id}" class="edit-dish-btn text-xs px-2.5 py-1.5 rounded-lg border border-[#E2D9CE] text-[#5A5048]">编辑</button>
+            <button type="button" data-del="${d.id}" class="del-dish-btn text-xs px-2.5 py-1.5 rounded-lg border border-red-200 text-red-600">删除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderEmojiPicker(selected) {
+      const picker = document.getElementById('emojiPicker');
+      picker.innerHTML = EMOJI_CHOICES.map(e => `
+        <button type="button" data-emoji="${e}" class="emoji-opt w-9 h-9 rounded-xl text-lg flex items-center justify-center border transition ${
+          e === selected ? 'border-[#D95D39] bg-[#D95D39]/10' : 'border-[#E2D9CE]'
+        }">${e}</button>
+      `).join('');
+    }
+
+    function openDishModal(dish = null) {
+      const modal = document.getElementById('dishModal');
+      document.getElementById('modalTitle').textContent = dish ? '编辑菜品' : '添加新菜品';
+      document.getElementById('editDishId').value = dish ? dish.id : '';
+      document.getElementById('dishNameInput').value = dish ? dish.name : '';
+      document.getElementById('dishCategoryInput').value = dish ? dish.category : '热菜';
+      const emoji = dish ? dish.emoji : '🍳';
+      document.getElementById('dishEmojiInput').value = emoji;
+      renderEmojiPicker(emoji);
+      document.getElementById('dishTagsInput').value = dish ? dish.tags.join(' ') : '';
+      document.getElementById('dishIngredientsInput').value = dish ? dish.ingredients.join(', ') : '';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDishModal() {
+      const modal = document.getElementById('dishModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function rollRandomCombo() {
+      const hot = state.dishes.filter(d => d.category === '热菜');
+      const soup = state.dishes.filter(d => d.category === '汤羹');
+      const coldOrStaple = state.dishes.filter(d => d.category === '凉菜' || d.category === '主食');
+      const pick = arr => arr.length ? arr[Math.floor(Math.random() * arr.length)] : null;
+
+      const selected = [];
+      const h1 = pick(hot);
+      if (h1) selected.push(h1);
+      const hotRest = hot.filter(d => !h1 || d.id !== h1.id);
+      const h2 = pick(hotRest);
+      if (h2) selected.push(h2);
+      const s1 = pick(soup) || pick(coldOrStaple);
+      if (s1 && !selected.some(x => x.id === s1.id)) selected.push(s1);
+
+      state.randomCombo = selected;
+      const listEl = document.getElementById('randomResultList');
+      if (selected.length === 0) {
+        listEl.innerHTML = `<p class="text-sm text-[#7A6F66] text-center py-4">菜谱里菜品太少啦，先去添加几道菜吧！</p>`;
+      } else {
+        listEl.innerHTML = selected.map(d => `
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#FAF7F2] border border-[#EAE3D9]">
+            <div class="flex items-center gap-2.5">
+              <span class="text-xl">${d.emoji}</span>
+              <div>
+                <p class="text-sm font-bold text-[#2C2520]">${d.name}</p>
+                <p class="text-xs text-[#7A6F66]">${d.category}</p>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderAll() {
+      renderMembers();
+      renderCategories();
+      renderDishGrid();
+      renderOrderTab();
+      renderManageTab();
+      renderStickyBar();
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('mealSlotSelect').addEventListener('change', e => {
+      state.mealSlot = e.target.value;
+      renderOrderTab();
+    });
+
+    document.getElementById('memberBar').addEventListener('click', e => {
+      if (e.target.closest('#editMembersBtn')) {
+        openMemberModal();
+        return;
+      }
+      const btn = e.target.closest('.member-btn');
+      if (!btn) return;
+      state.currentMember = btn.dataset.member;
+      renderMembers();
+    });
+
+    document.getElementById('closeMemberModalBtn').addEventListener('click', closeMemberModal);
+
+    document.getElementById('memberEmojiPicker').addEventListener('click', e => {
+      const btn = e.target.closest('.m-emoji-opt');
+      if (!btn) return;
+      document.getElementById('newMemberEmojiInput').value = btn.dataset.mEmoji;
+      renderMemberEmojiPicker(btn.dataset.mEmoji);
+    });
+
+    document.getElementById('addMemberForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('newMemberNameInput').value.trim();
+      const emoji = document.getElementById('newMemberEmojiInput').value || '🧑';
+      if (!name) return;
+      if (state.members.some(m => m.name === name)) {
+        showToast('这个称呼已经存在啦');
+        return;
+      }
+      state.members.push({ id: 'm_' + Date.now(), name, emoji });
+      state.currentMember = name;
+      document.getElementById('newMemberNameInput').value = '';
+      saveState();
+      renderMemberModalList();
+      renderMembers();
+      showToast(`已添加「${name}」`);
+    });
+
+    document.getElementById('memberEditList').addEventListener('change', e => {
+      const input = e.target.closest('.member-rename-input');
+      if (!input) return;
+      const id = input.dataset.mRename;
+      const newName = input.value.trim();
+      const member = state.members.find(m => m.id === id);
+      if (!member) return;
+      if (!newName) {
+        input.value = member.name;
+        return;
+      }
+      if (state.members.some(m => m.id !== id && m.name === newName)) {
+        showToast('称呼不能重复');
+        input.value = member.name;
+        return;
+      }
+      const oldName = member.name;
+      member.name = newName;
+      if (state.currentMember === oldName) state.currentMember = newName;
+      state.order.forEach(o => { if (o.member === oldName) o.member = newName; });
+      saveState();
+      renderMembers();
+      renderDishGrid();
+      renderOrderTab();
+      showToast('已更新称呼');
+    });
+
+    document.getElementById('memberEditList').addEventListener('click', e => {
+      const btn = e.target.closest('.member-del-btn');
+      if (!btn) return;
+      if (state.members.length <= 1) {
+        showToast('至少保留一位点餐人哦');
+        return;
+      }
+      const id = btn.dataset.mDel;
+      state.members = state.members.filter(m => m.id !== id);
+      saveState();
+      renderMemberModalList();
+      renderMembers();
+      showToast('已删除该点餐人');
+    });
+
+    document.getElementById('searchInput').addEventListener('input', e => {
+      state.searchQuery = e.target.value;
+      renderDishGrid();
+    });
+
+    document.getElementById('categoryBar').addEventListener('click', e => {
+      const btn = e.target.closest('.cat-btn');
+      if (!btn) return;
+      state.selectedCategory = btn.dataset.cat;
+      renderCategories();
+      renderDishGrid();
+    });
+
+    document.getElementById('dishGrid').addEventListener('click', e => {
+      const add = e.target.closest('.add-dish-btn');
+      const inc = e.target.closest('.inc-dish-btn');
+      const dec = e.target.closest('.dec-dish-btn');
+      if (add) updateOrderQty(add.dataset.add, 1);
+      if (inc) updateOrderQty(inc.dataset.inc, 1);
+      if (dec) updateOrderQty(dec.dataset.dec, -1);
+    });
+
+    document.getElementById('orderItemsList').addEventListener('click', e => {
+      const inc = e.target.closest('.inc-dish-btn');
+      const dec = e.target.closest('.dec-dish-btn');
+      const qn = e.target.closest('.quick-note-btn');
+      if (inc) updateOrderQty(inc.dataset.inc, 1);
+      if (dec) updateOrderQty(dec.dataset.dec, -1);
+      if (qn) {
+        const [id, tag] = qn.dataset.qnote.split('|');
+        appendQuickNote(id, tag);
+      }
+    });
+
+    document.getElementById('orderItemsList').addEventListener('input', e => {
+      if (e.target.classList.contains('order-note-input')) {
+        updateOrderNote(e.target.dataset.noteId, e.target.value);
+      }
+    });
+
+    document.getElementById('shoppingListContainer').addEventListener('change', e => {
+      if (e.target.classList.contains('ing-checkbox')) {
+        state.checkedIngredients[e.target.dataset.ing] = e.target.checked;
+        saveState();
+        renderOrderTab();
+      }
+    });
+
+    document.getElementById('historyList').addEventListener('click', e => {
+      const btn = e.target.closest('.reorder-btn');
+      if (!btn) return;
+      const record = state.history[Number(btn.dataset.reorder)];
+      if (!record) return;
+      state.order = JSON.parse(JSON.stringify(record.items));
+      saveState();
+      renderAll();
+      showToast('已恢复该历史菜单');
+    });
+
+    document.getElementById('goToOrderBtn').addEventListener('click', () => switchTab('order'));
+
+    document.getElementById('clearOrderBtn').addEventListener('click', () => {
+      if (state.order.length === 0) return;
+      openConfirm('清空今日菜单', '确定要清空当前已选的所有菜品吗？', () => {
+        state.order = [];
+        state.checkedIngredients = {};
+        saveState();
+        renderAll();
+        showToast('已清空菜单');
+      });
+    });
+
+    document.getElementById('copyWechatBtn').addEventListener('click', () => {
+      if (state.order.length === 0) {
+        showToast('请先点几道菜再复制哦');
+        return;
+      }
+      const lines = [`🍽️ 【家庭${state.mealSlot}菜单】`];
+      state.order.forEach((item, i) => {
+        const d = state.dishes.find(x => x.id === item.dishId);
+        if (!d) return;
+        const noteStr = item.note ? `（${item.note}）` : '';
+        lines.push(`${i + 1}. ${d.emoji} ${d.name}${item.qty > 1 ? ' ×' + item.qty : ''} [${item.member}]${noteStr}`);
+      });
+      const ings = getAggregatedIngredients().map(([k]) => k);
+      if (ings.length) {
+        lines.push('', `🛒 需备食材：${ings.join('、')}`);
+      }
+      copyText(lines.join('\n'));
+    });
+
+    document.getElementById('copyShoppingBtn').addEventListener('click', () => {
+      const ings = getAggregatedIngredients().map(([k]) => k);
+      if (ings.length === 0) {
+        showToast('当前没有需要购买的食材');
+        return;
+      }
+      copyText(`🛒 【${state.mealSlot}买菜清单】\n` + ings.map(i => `- ${i}`).join('\n'));
+    });
+
+    document.getElementById('saveHistoryBtn').addEventListener('click', () => {
+      if (state.order.length === 0) {
+        showToast('请先点菜再确认下单');
+        return;
+      }
+      const now = new Date();
+      const dateStr = `${now.getMonth() + 1}月${now.getDate()}日`;
+      const itemsText = state.order.map(item => {
+        const d = state.dishes.find(x => x.id === item.dishId);
+        return d ? `${d.name}${item.qty > 1 ? '×' + item.qty : ''}` : '';
+      }).filter(Boolean).join('、');
+
+      state.history.unshift({
+        date: dateStr,
+        mealSlot: state.mealSlot,
+        itemsText,
+        items: JSON.parse(JSON.stringify(state.order))
+      });
+      if (state.history.length > 20) state.history.pop();
+      saveState();
+      renderOrderTab();
+      const ings = getAggregatedIngredients().map(([k]) => k);
+      const notifyBody = `已点菜品：${itemsText}${ings.length ? '\n需备食材：' + ings.join('、') : ''}`;
+      sendWebhookNotification(`🍽️ 家庭${state.mealSlot}点好菜啦`, notifyBody);
+      playChime();
+      showToast(syncConfig.webhookUrl ? '已下单并发送通知！' : '已保存为今日点餐记录！');
+    });
+
+    document.getElementById('openAddModalBtn').addEventListener('click', () => openDishModal(null));
+    document.getElementById('closeModalBtn').addEventListener('click', closeDishModal);
+    document.getElementById('cancelModalBtn').addEventListener('click', closeDishModal);
+
+    document.getElementById('emojiPicker').addEventListener('click', e => {
+      const btn = e.target.closest('.emoji-opt');
+      if (!btn) return;
+      document.getElementById('dishEmojiInput').value = btn.dataset.emoji;
+      renderEmojiPicker(btn.dataset.emoji);
+    });
+
+    document.getElementById('dishForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('editDishId').value;
+      const name = document.getElementById('dishNameInput').value.trim();
+      if (!name) return;
+      const category = document.getElementById('dishCategoryInput').value;
+      const time = 20;
+      const emoji = document.getElementById('dishEmojiInput').value || '🍳';
+      const tags = document.getElementById('dishTagsInput').value.split(/[\s,，、]+/).filter(Boolean);
+      const ingredients = document.getElementById('dishIngredientsInput').value.split(/[,，、\s]+/).filter(Boolean);
+
+      if (id) {
+        const idx = state.dishes.findIndex(d => d.id === id);
+        if (idx !== -1) state.dishes[idx] = { id, name, category, emoji, time, tags, ingredients };
+        showToast('菜品已更新');
+      } else {
+        state.dishes.unshift({ id: 'd_' + Date.now(), name, category, emoji, time, tags, ingredients });
+        showToast('已添加新菜品');
+      }
+      saveState();
+      closeDishModal();
+      renderAll();
+    });
+
+    document.getElementById('manageDishList').addEventListener('click', e => {
+      const editBtn = e.target.closest('.edit-dish-btn');
+      const delBtn = e.target.closest('.del-dish-btn');
+      if (editBtn) {
+        const dish = state.dishes.find(d => d.id === editBtn.dataset.edit);
+        if (dish) openDishModal(dish);
+      }
+      if (delBtn) {
+        const id = delBtn.dataset.del;
+        const dish = state.dishes.find(d => d.id === id);
+        openConfirm('删除菜品', `确定要从家庭菜谱中删除「${dish ? dish.name : ''}」吗？`, () => {
+          state.dishes = state.dishes.filter(d => d.id !== id);
+          state.order = state.order.filter(o => o.dishId !== id);
+          saveState();
+          renderAll();
+          showToast('已删除菜品');
+        });
+      }
+    });
+
+    document.getElementById('resetDefaultBtn').addEventListener('click', () => {
+      openConfirm('恢复默认菜谱', '确定要恢复系统自带的 14 道家常菜谱吗？当前自定义菜品将被覆盖。', () => {
+        state.dishes = JSON.parse(JSON.stringify(DEFAULT_DISHES));
+        saveState();
+        renderAll();
+        showToast('已恢复默认菜谱');
+      });
+    });
+
+    document.getElementById('randomPickBtn').addEventListener('click', () => {
+      rollRandomCombo();
+      const modal = document.getElementById('randomModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    });
+
+    document.getElementById('closeRandomBtn').addEventListener('click', () => {
+      const modal = document.getElementById('randomModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+
+    document.getElementById('rerollRandomBtn').addEventListener('click', rollRandomCombo);
+
+    document.getElementById('applyRandomBtn').addEventListener('click', () => {
+      state.randomCombo.forEach(d => updateOrderQty(d.id, 1));
+      const modal = document.getElementById('randomModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      showToast('已将推荐菜品加入今日菜单');
+    });
+
+    document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+    document.getElementById('confirmOkBtn').addEventListener('click', () => {
+      if (confirmCallback) confirmCallback();
+      closeConfirm();
+    });
+
+    document.getElementById('openSyncBtn').addEventListener('click', () => {
+      document.getElementById('sbUrlInput').value = syncConfig.url || '';
+      document.getElementById('sbKeyInput').value = syncConfig.key || '';
+      document.getElementById('sbRoomInput').value = syncConfig.roomId || 'my-family';
+      document.getElementById('soundNotifyToggle').checked = syncConfig.sound !== false;
+      document.getElementById('webhookUrlInput').value = syncConfig.webhookUrl || '';
+      const modal = document.getElementById('syncModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    });
+
+    document.getElementById('closeSyncModalBtn').addEventListener('click', () => {
+      const modal = document.getElementById('syncModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+
+    document.getElementById('copySqlBtn').addEventListener('click', () => {
+      copyText(SUPABASE_SQL);
+    });
+
+    document.getElementById('shareConfigLinkBtn').addEventListener('click', () => {
+      const url = document.getElementById('sbUrlInput').value.trim();
+      const key = document.getElementById('sbKeyInput').value.trim();
+      const roomId = document.getElementById('sbRoomInput').value.trim() || 'my-family';
+      if (!url || !key) {
+        showToast('请先填好 URL 和 Anon Key');
+        return;
+      }
+      try {
+        const payload = { url, key, roomId };
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+        const base = window.location.href.split('#')[0];
+        copyText(`${base}#cfg=${encoded}`);
+      } catch (e) {
+        showToast('生成分享链接失败');
+      }
+    });
+
+    document.getElementById('disableSyncBtn').addEventListener('click', () => {
+      syncConfig.url = '';
+      syncConfig.key = '';
+      saveSyncConfig();
+      startSyncLoop();
+      const modal = document.getElementById('syncModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      showToast('已切换回纯本地模式');
+    });
+
+    document.getElementById('syncForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      syncConfig.url = document.getElementById('sbUrlInput').value.trim();
+      syncConfig.key = document.getElementById('sbKeyInput').value.trim();
+      syncConfig.roomId = document.getElementById('sbRoomInput').value.trim() || 'my-family';
+      syncConfig.sound = document.getElementById('soundNotifyToggle').checked;
+      syncConfig.webhookUrl = document.getElementById('webhookUrlInput').value.trim();
+      saveSyncConfig();
+      const modal = document.getElementById('syncModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      if (isCloudEnabled()) {
+        const ok = await pullFromCloud(false);
+        startSyncLoop();
+        showToast(ok ? '☁️ 云端同步已开启！' : '连接失败，请检查 URL 和 Key');
+      } else {
+        startSyncLoop();
+        showToast('已保存通知设置');
+      }
+    });
+
+    loadState();
+    renderAll();
+    startSyncLoop();
+  </script>
+</body>
+</html>
